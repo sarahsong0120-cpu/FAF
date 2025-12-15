@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mobile Tetris</title>
+
+<style>
+body {
+  margin: 0;
+  background: black;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+#game-container {
+  position: relative;
+  margin: 20px auto;
+  width: 240px;
+}
+
+canvas {
+  background: black;
+  border: 2px solid gray;
+}
+
+#score {
+  margin-top: 10px;
+  font-size: 18px;
+}
+
+#message {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 32px;
+  font-weight: bold;
+  display: none;
+}
+
+.rainbow {
+  background: linear-gradient(
+    90deg,
+    red, orange, yellow, green, blue, indigo, violet
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: rainbowMove 2s linear infinite;
+}
+
+@keyframes rainbowMove {
+  0% { background-position: 0%; }
+  100% { background-position: 200%; }
+}
+
+/* 터치 버튼 */
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 15px;
+}
+
+.controls button {
+  width: 60px;
+  height: 60px;
+  font-size: 18px;
+  background: #222;
+  color: white;
+  border: 1px solid gray;
+  border-radius: 10px;
+}
+</style>
+</head>
+
+<body>
+<h2>🧱 TETRIS</h2>
+
+<div id="game-container">
+  <canvas id="tetris" width="240" height="400"></canvas>
+  <div id="message"></div>
+</div>
+
+<div id="score">Score: 0</div>
+
+<div class="controls">
+  <button onclick="move(-1)">◀</button>
+  <button onclick="rotate()">⟳</button>
+  <button onclick="move(1)">▶</button>
+  <button onclick="drop()">▼</button>
+</div>
+
+<canvas id="fireworks" width="300" height="300"
+ style="position:fixed;top:0;left:0;pointer-events:none;"></canvas>
+
+<script>
+const canvas = document.getElementById("tetris");
+const ctx = canvas.getContext("2d");
+const fwCanvas = document.getElementById("fireworks");
+const fwCtx = fwCanvas.getContext("2d");
+
+const COLS = 10;
+const ROWS = 20;
+const BLOCK = 20;
+
+ctx.scale(BLOCK, BLOCK);
+
+const colors = [
+  null,
+  ["#ff6666", "#cc0000"],
+  ["#66ff66", "#009900"],
+  ["#6666ff", "#0000cc"],
+  ["#ffff66", "#cccc00"],
+  ["#66ffff", "#009999"],
+  ["#ff66ff", "#990099"],
+  ["#ffa500", "#cc8400"]
+];
+
+function createMatrix(w, h) {
+  return Array.from({ length: h }, () => Array(w).fill(0));
+}
+
+const arena = createMatrix(COLS, ROWS);
+
+const pieces = "ILJOTSZ";
+function createPiece(type) {
+  if (type === "T") return [[0,1,0],[1,1,1],[0,0,0]];
+  if (type === "O") return [[2,2],[2,2]];
+  if (type === "L") return [[0,0,3],[3,3,3],[0,0,0]];
+  if (type === "J") return [[4,0,0],[4,4,4],[0,0,0]];
+  if (type === "I") return [[0,5,0,0],[0,5,0,0],[0,5,0,0],[0,5,0,0]];
+  if (type === "S") return [[0,6,6],[6,6,0],[0,0,0]];
+  if (type === "Z") return [[7,7,0],[0,7,7],[0,0,0]];
+}
+
+const player = {
+  pos: { x: 0, y: 0 },
+  matrix: null,
+  score: 0
+};
+
+function drawBlock(x, y, value) {
+  const grad = ctx.createLinearGradient(x, y, x+1, y+1);
